@@ -1,5 +1,5 @@
 import { onMessage, sendMessage } from '@/messaging';
-import { addRecord, queryRecords, deleteRecords, getRecordCount, getStorageUsage } from '@/lib/db';
+import { addRecord, updateRecord, queryRecords, deleteRecords, getRecordCount, getStorageUsage } from '@/lib/db';
 import { serializeRecords } from '@/lib/serializer';
 import {
   getGlobalConfig,
@@ -7,8 +7,12 @@ import {
   getSiteRules,
   setSiteRules,
   getExportDefaults,
+  getAIConfig,
+  setAIConfig,
 } from '@/lib/storage';
-import type { CollectionRecord } from '@/types/collection';
+import { buildAIHeaders, normalizeAIEndpoint } from '@/lib/ai-client';
+import { summarizeThread } from '@/lib/summarizer';
+import type { CollectionRecord, RedditThread } from '@/types/collection';
 import type { ExtractionResult } from '@/types/collection';
 
 export default defineBackground(() => {
@@ -46,6 +50,7 @@ export default defineBackground(() => {
       };
 
       await addRecord(record);
+
       return { success: true };
     } catch (err) {
       return { success: false, error: String(err) };
@@ -104,6 +109,21 @@ export default defineBackground(() => {
     }
   });
 
+  onMessage('data:add', async ({ data: { record: sanitized, requestId } }) => {
+    const record: CollectionRecord = {
+      id: requestId,
+      url: sanitized.url,
+      pageTitle: sanitized.metadata.pageTitle,
+      timestamp: sanitized.timestamp,
+      configSnapshot: sanitized.config,
+      result: sanitized,
+      sizeBytes: new Blob([JSON.stringify(sanitized)]).size,
+    };
+
+    await addRecord(record);
+    return { success: true };
+  });
+
   onMessage('status:get', async () => {
     const [storedRecords, storageBytes] = await Promise.all([
       getRecordCount(),
@@ -126,6 +146,69 @@ export default defineBackground(() => {
     }
     if (siteRules) {
       await setSiteRules(siteRules);
+    }
+  });
+
+  onMessage('options:getAIConfig', async () => {
+    return getAIConfig();
+  });
+
+  onMessage('options:saveAIConfig', async ({ data }) => {
+    await setAIConfig(data);
+  });
+
+  onMessage('ai:test', async ({ data: config }) => {
+    try {
+      const apiUrl = normalizeAIEndpoint(config.apiUrl);
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: buildAIHeaders(apiUrl, config.apiKey),
+        body: JSON.stringify({
+          model: config.model,
+          max_tokens: 10,
+          messages: [{ role: 'user', content: 'Hi' }],
+        }),
+      });
+      if (!response.ok) {
+        const err = await response.text();
+        return { success: false, error: `${response.status}: ${err.slice(0, 200)}` };
+      }
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: String(err) };
+    }
+  });
+
+  onMessage('summarize:run', async ({ data: { recordId } }) => {
+    try {
+      const { records } = await queryRecords();
+      const record = records.find(r => r.id === recordId);
+      if (!record) {
+        return { success: false, error: 'Record not found' };
+      }
+
+      const thread = record.result.results as RedditThread;
+      if (!thread?.post) {
+        return { success: false, error: 'AI analysis is only available for Reddit thread collections right now' };
+      }
+
+      const aiConfig = await getAIConfig();
+      if (!aiConfig.apiKey || !aiConfig.apiUrl || !aiConfig.model) {
+        return { success: false, error: 'AI settings are incomplete. Please check API URL, key, and model in Settings.' };
+      }
+
+      const summary = (await summarizeThread(thread, aiConfig)).trim();
+      if (!summary) {
+        return { success: false, error: 'The AI API returned an empty summary' };
+      }
+
+      record.result.summary = summary;
+      record.sizeBytes = new Blob([JSON.stringify(record)]).size;
+      await updateRecord(record);
+
+      return { success: true, summary };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) };
     }
   });
 

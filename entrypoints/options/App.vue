@@ -1,21 +1,49 @@
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue';
 import { sendMessage } from '@/messaging';
-import { DEFAULT_GLOBAL_CONFIG } from '@/lib/storage';
-import type { GlobalConfig, SiteRule } from '@/types/config';
+import { DEFAULT_GLOBAL_CONFIG, DEFAULT_AI_CONFIG } from '@/lib/storage';
+import type { GlobalConfig, SiteRule, AIConfig } from '@/types/config';
 
 const globalConfig = ref<GlobalConfig>({ ...DEFAULT_GLOBAL_CONFIG });
 const siteRules = ref<SiteRule[]>([]);
+const aiConfig = ref<AIConfig>({ ...DEFAULT_AI_CONFIG });
 const saved = ref(false);
+const testing = ref(false);
+const testResult = ref<'success' | 'fail' | null>(null);
+const testError = ref('');
+
+async function testConnection() {
+  testing.value = true;
+  testResult.value = null;
+  testError.value = '';
+  try {
+    const res = await sendMessage('ai:test', aiConfig.value);
+    testResult.value = res.success ? 'success' : 'fail';
+    if (!res.success) testError.value = res.error ?? 'Unknown error';
+  } catch (err) {
+    testResult.value = 'fail';
+    testError.value = String(err);
+  } finally {
+    testing.value = false;
+  }
+}
 
 onMounted(async () => {
   const config = await sendMessage('options:getConfig');
   globalConfig.value = config.global;
   siteRules.value = config.siteRules;
+
+  try {
+    const ai = await sendMessage('options:getAIConfig');
+    aiConfig.value = ai;
+  } catch { /* ignore */ }
 });
 
 async function save() {
-  await sendMessage('options:saveConfig', { global: globalConfig.value, siteRules: siteRules.value });
+  await Promise.all([
+    sendMessage('options:saveConfig', { global: globalConfig.value, siteRules: siteRules.value }),
+    sendMessage('options:saveAIConfig', aiConfig.value),
+  ]);
   saved.value = true;
   setTimeout(() => { saved.value = false; }, 2000);
 }
@@ -113,6 +141,36 @@ function removeRule(index: number) {
         </div>
       </div>
       <p v-if="siteRules.length === 0" class="empty">No site rules configured.</p>
+    </section>
+
+    <section class="section">
+      <h2>AI Summary API</h2>
+        <div class="form-group">
+          <label>
+            API Endpoint
+          <input v-model="aiConfig.apiUrl" type="text" placeholder="https://api.minimaxi.com/anthropic/v1/messages" />
+          </label>
+        </div>
+      <div class="form-group">
+        <label>
+          API Key
+          <input v-model="aiConfig.apiKey" type="password" placeholder="sk-..." />
+        </label>
+      </div>
+      <div class="form-group">
+        <label>
+          Model
+          <input v-model="aiConfig.model" type="text" placeholder="claude-sonnet-4-6" />
+        </label>
+      </div>
+      <div class="ai-test">
+        <button class="test-btn" :disabled="testing" @click="testConnection">
+          {{ testing ? 'Testing...' : 'Test Connection' }}
+        </button>
+        <span v-if="testResult === 'success'" class="test-success">Connected</span>
+        <span v-if="testResult === 'fail'" class="test-fail">{{ testError }}</span>
+      </div>
+      <p class="hint">Supports Anthropic-compatible endpoints like MiniMax. If you fill only the Anthropic base path, the extension will auto-append <code>/v1/messages</code>.</p>
     </section>
   </div>
 </template>
@@ -259,6 +317,48 @@ select {
 
 .remove-btn:hover {
   background: #fef3f2;
+}
+
+.ai-test {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.test-btn {
+  padding: 6px 16px;
+  background: #1a1a1a;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.test-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.test-success {
+  color: #16a34a;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.test-fail {
+  color: #d92d20;
+  font-size: 12px;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hint {
+  color: #888;
+  font-size: 12px;
+  margin: 12px 0 0;
 }
 
 .empty {

@@ -13,6 +13,11 @@ stats.html
 stats-*.json
 .wxt
 web-ext.config.ts
+chrome-mv3/
+firefox-mv2/
+firefox-mv3/
+dist/
+web-ext-artifacts/
 
 # Editor directories and files
 .vscode/*

@@ -12,6 +12,7 @@ const storageBytes = ref(0);
 const isLoading = ref(false);
 const lastError = ref('');
 const recentRecords = ref<CollectionRecord[]>([]);
+const autoCollect = ref(false);
 
 async function refreshStatus() {
   const status = await sendMessage('status:get');
@@ -24,13 +25,24 @@ async function refreshStatus() {
   }
 }
 
+async function handleToggleAuto(value: boolean) {
+  autoCollect.value = value;
+  await browser.storage.local.set({ autoCollect: value });
+}
+
 async function handleCollect() {
   isLoading.value = true;
   lastError.value = '';
 
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  const url = tab?.url ?? '';
+  const isReddit = /reddit\.com\/r\/.+\/comments\//.test(url);
+
+  const mode = isReddit ? 'reddit' : 'fullPage';
+
   const result = await sendMessage('collect:start', {
     config: {
-      mode: 'fullPage',
+      mode,
       includeMetadata: true,
       excludeSelectors: ['script', 'style', 'noscript', 'iframe', 'svg', 'link', 'meta'],
     },
@@ -52,7 +64,15 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-onMounted(refreshStatus);
+function openSettings() {
+  window.open(browser.runtime.getURL('/options.html'), '_blank');
+}
+
+onMounted(async () => {
+  await refreshStatus();
+  const result = await browser.storage.local.get('autoCollect');
+  autoCollect.value = !!result.autoCollect;
+});
 </script>
 
 <template>
@@ -63,7 +83,12 @@ onMounted(refreshStatus);
     </header>
 
     <main class="main">
-      <CollectionControls :is-loading="isLoading" @collect="handleCollect" />
+      <CollectionControls
+          :is-loading="isLoading"
+          :auto-collect="autoCollect"
+          @collect="handleCollect"
+          @toggle-auto="handleToggleAuto"
+        />
 
       <p v-if="lastError" class="error">{{ lastError }}</p>
 
@@ -73,7 +98,7 @@ onMounted(refreshStatus);
     </main>
 
     <footer class="footer">
-      <button class="options-link" @click="browser.runtime.openOptionsPage">
+      <button class="options-link" @click="openSettings">
         Settings
       </button>
     </footer>

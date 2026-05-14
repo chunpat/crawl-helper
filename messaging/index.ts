@@ -9,7 +9,7 @@ import type {
   ExportFormat,
   ExtractionResult,
 } from '@/types/collection';
-import type { GlobalConfig } from '@/types/config';
+import type { GlobalConfig, AIConfig } from '@/types/config';
 
 export interface ProtocolMap {
   'collect:start': (
@@ -51,6 +51,24 @@ export interface ProtocolMap {
   'options:saveConfig': (
     payload: { global?: GlobalConfig; siteRules?: SiteRule[] },
   ) => Promise<void>;
+
+  'options:getAIConfig': () => Promise<AIConfig>;
+
+  'options:saveAIConfig': (
+    payload: AIConfig,
+  ) => Promise<void>;
+
+  'summarize:run': (
+    payload: { recordId: string },
+  ) => Promise<{ success: boolean; summary?: string; error?: string }>;
+
+  'data:add': (
+    payload: { record: ExtractionResult; requestId: string },
+  ) => Promise<{ success: boolean }>;
+
+  'ai:test': (
+    payload: AIConfig,
+  ) => Promise<{ success: boolean; error?: string }>;
 }
 
 export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>();

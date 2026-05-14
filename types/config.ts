@@ -1,5 +1,7 @@
+export type ExtractionMode = 'fullPage' | 'selectors' | 'structured' | 'reddit';
+
 export interface GlobalConfig {
-  defaultMode: 'fullPage' | 'selectors' | 'structured';
+  defaultMode: ExtractionMode;
   autoCollect: boolean;
   excludeSelectors: string[];
   truncateText: number;
@@ -23,12 +25,19 @@ export interface SiteRule {
 }
 
 export interface ExtractionConfig {
-  mode: 'fullPage' | 'selectors' | 'structured';
+  mode: ExtractionMode;
   selectors?: SelectorRule[];
   includeMetadata: boolean;
   maxDepth?: number;
   truncateText?: number;
   excludeSelectors?: string[];
+}
+
+export interface AIConfig {
+  apiKey: string;
+  apiUrl: string;
+  model: string;
+  autoSummarize: boolean;
 }
 
 export interface ExportDefaults {
@@ -41,4 +50,5 @@ export interface AppConfig {
   global: GlobalConfig;
   siteRules: SiteRule[];
   exportDefaults: ExportDefaults;
+  ai?: AIConfig;
 }

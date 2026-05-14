@@ -28,6 +28,11 @@ export async function addRecord(record: CollectionRecord): Promise<void> {
   await db.add(STORE_NAME, record);
 }
 
+export async function updateRecord(record: CollectionRecord): Promise<void> {
+  const db = await getDB();
+  await db.put(STORE_NAME, record);
+}
+
 export async function getRecord(id: string): Promise<CollectionRecord | undefined> {
   const db = await getDB();
   return db.get(STORE_NAME, id);

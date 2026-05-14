@@ -1,4 +1,4 @@
-import type { ExtractionConfig } from './config';
+import type { ExtractionConfig, ExtractionMode } from './config';
 
 export interface SelectorResultItem {
   label?: string;
@@ -37,14 +37,51 @@ export interface StructuredResult {
   content: StructuredContentItem[];
 }
 
+export interface RedditPost {
+  title: string;
+  author: string;
+  selftext: string;
+  score: number;
+  subreddit: string;
+  url: string;
+  createdUtc: number;
+  numComments: number;
+}
+
+export interface RedditComment {
+  id: string;
+  author: string;
+  body: string;
+  score: number;
+  depth: number;
+  createdUtc: number;
+  replies: RedditComment[];
+}
+
+export interface RedditThread {
+  post: RedditPost;
+  comments: RedditComment[];
+}
+
+export type ExtractionResults = SelectorResultItem[] | FullPageResult | StructuredResult | RedditThread;
+
+export interface AIContext {
+  text: string;
+  generatedFrom: ExtractionMode;
+  truncated: boolean;
+  charCount: number;
+}
+
 export interface ExtractionResult {
   requestId: string;
   url: string;
   timestamp: number;
   config: ExtractionConfig;
   mode: ExtractionConfig['mode'];
-  results: SelectorResultItem[] | FullPageResult | StructuredResult;
+  results: ExtractionResults;
   metadata: ExtractionMetadata;
+  aiContext?: AIContext;
+  summary?: string;
 }
 
 export interface ExtractionMetadata {

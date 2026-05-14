@@ -1,9 +1,10 @@
-import type { GlobalConfig, SiteRule, ExportDefaults, AppConfig } from '@/types/config';
+import type { GlobalConfig, SiteRule, ExportDefaults, AppConfig, AIConfig } from '@/types/config';
 
 export interface StorageSchema {
   'local:globalConfig': GlobalConfig;
   'local:siteRules': SiteRule[];
   'local:exportDefaults': ExportDefaults;
+  'local:aiConfig': AIConfig;
 }
 
 export const DEFAULT_GLOBAL_CONFIG: GlobalConfig = {
@@ -20,10 +21,18 @@ export const DEFAULT_EXPORT_DEFAULTS: ExportDefaults = {
   filenameTemplate: 'crawl-{hostname}-{date}.{ext}',
 };
 
+export const DEFAULT_AI_CONFIG: AIConfig = {
+  apiKey: '',
+  apiUrl: 'https://api.anthropic.com/v1/messages',
+  model: 'claude-sonnet-4-6',
+  autoSummarize: false,
+};
+
 export const DEFAULT_APP_CONFIG: AppConfig = {
   global: DEFAULT_GLOBAL_CONFIG,
   siteRules: [],
   exportDefaults: DEFAULT_EXPORT_DEFAULTS,
+  ai: DEFAULT_AI_CONFIG,
 };
 
 export async function getGlobalConfig(): Promise<GlobalConfig> {
@@ -53,11 +62,21 @@ export async function setExportDefaults(defaults: ExportDefaults): Promise<void>
   await browser.storage.local.set({ exportDefaults: defaults });
 }
 
+export async function getAIConfig(): Promise<AIConfig> {
+  const result = await browser.storage.local.get('aiConfig');
+  return (result.aiConfig as AIConfig) ?? DEFAULT_AI_CONFIG;
+}
+
+export async function setAIConfig(config: AIConfig): Promise<void> {
+  await browser.storage.local.set({ aiConfig: config });
+}
+
 export async function getAppConfig(): Promise<AppConfig> {
-  const [global, siteRules, exportDefaults] = await Promise.all([
+  const [global, siteRules, exportDefaults, ai] = await Promise.all([
     getGlobalConfig(),
     getSiteRules(),
     getExportDefaults(),
+    getAIConfig(),
   ]);
-  return { global, siteRules, exportDefaults };
+  return { global, siteRules, exportDefaults, ai };
 }
