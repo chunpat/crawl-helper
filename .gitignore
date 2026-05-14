@@ -29,3 +29,5 @@ web-ext-artifacts/
 *.njsproj
 *.sln
 *.sw?
+
+chrome-mv3

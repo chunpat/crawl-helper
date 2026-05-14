@@ -121,6 +121,15 @@ function limitText(text: string, maxLength: number): string {
   return `${text.slice(0, maxLength).trim()}...`;
 }
 
+function extractAnthropicContent(json: Record<string, unknown>): string {
+  const content = json.content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((block: Record<string, unknown>) => (block.text ?? block.thinking ?? '') as string)
+    .join('')
+    .trim();
+}
+
 function stripHtml(html: string): string {
   return html
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
@@ -152,8 +161,18 @@ export async function summarizeRecord(
 
   const json = await response.json();
 
+  let text = '';
   if (isAnthropicEndpoint(apiUrl)) {
-    return json.content?.[0]?.text ?? '';
+    text = extractAnthropicContent(json);
+  } else {
+    text = json.choices?.[0]?.message?.content ?? '';
   }
-  return json.choices?.[0]?.message?.content ?? '';
+
+  if (!text) {
+    const preview = JSON.stringify(json).slice(0, 500);
+    console.error('[summarizeRecord] empty result. isAnthropic:', isAnthropicEndpoint(apiUrl), 'raw:', preview);
+    throw new Error(`API returned unrecognized format. First 500 chars: ${preview}`);
+  }
+
+  return text;
 }

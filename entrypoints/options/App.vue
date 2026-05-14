@@ -4,13 +4,29 @@ import { sendMessage } from '@/messaging';
 import { DEFAULT_GLOBAL_CONFIG, DEFAULT_AI_CONFIG } from '@/lib/storage';
 import type { GlobalConfig, SiteRule, AIConfig } from '@/types/config';
 
+const PROVIDER_PRESETS: Record<string, { apiUrl: string; model: string }> = {
+  anthropic: { apiUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-6' },
+  'minimax-cn': { apiUrl: 'https://api.minimaxi.com/anthropic', model: 'MiniMax-M2.7' },
+  custom: { apiUrl: '', model: '' },
+};
+
 const globalConfig = ref<GlobalConfig>({ ...DEFAULT_GLOBAL_CONFIG });
 const siteRules = ref<SiteRule[]>([]);
 const aiConfig = ref<AIConfig>({ ...DEFAULT_AI_CONFIG });
+const aiProvider = ref('anthropic');
 const saved = ref(false);
 const testing = ref(false);
 const testResult = ref<'success' | 'fail' | null>(null);
 const testError = ref('');
+
+function selectProvider(key: string) {
+  aiProvider.value = key;
+  const preset = PROVIDER_PRESETS[key];
+  if (preset) {
+    if (preset.apiUrl) aiConfig.value.apiUrl = preset.apiUrl;
+    if (preset.model) aiConfig.value.model = preset.model;
+  }
+}
 
 async function testConnection() {
   testing.value = true;
@@ -36,6 +52,9 @@ onMounted(async () => {
   try {
     const ai = await sendMessage('options:getAIConfig');
     aiConfig.value = ai;
+    const match = Object.entries(PROVIDER_PRESETS).find(([, p]) => p.apiUrl === ai.apiUrl);
+    if (match) aiProvider.value = match[0];
+    else if (ai.apiUrl) aiProvider.value = 'custom';
   } catch { /* ignore */ }
 });
 
@@ -145,12 +164,22 @@ function removeRule(index: number) {
 
     <section class="section">
       <h2>AI Summary API</h2>
-        <div class="form-group">
-          <label>
-            API Endpoint
-          <input v-model="aiConfig.apiUrl" type="text" placeholder="https://api.minimaxi.com/anthropic/v1/messages" />
-          </label>
-        </div>
+      <div class="form-group">
+        <label>
+          Provider
+          <select v-model="aiProvider" @change="selectProvider(aiProvider)">
+            <option value="anthropic">Anthropic</option>
+            <option value="minimax-cn">MiniMax CN</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+      </div>
+      <div class="form-group">
+        <label>
+          API Endpoint
+          <input v-model="aiConfig.apiUrl" type="text" placeholder="https://api.anthropic.com" />
+        </label>
+      </div>
       <div class="form-group">
         <label>
           API Key

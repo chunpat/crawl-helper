@@ -11,8 +11,8 @@ import {
   setAIConfig,
 } from '@/lib/storage';
 import { buildAIHeaders, normalizeAIEndpoint } from '@/lib/ai-client';
-import { summarizeThread } from '@/lib/summarizer';
-import type { CollectionRecord, RedditThread } from '@/types/collection';
+import { summarizeRecord } from '@/lib/summarizer';
+import type { CollectionRecord } from '@/types/collection';
 import type { ExtractionResult } from '@/types/collection';
 
 export default defineBackground(() => {
@@ -187,17 +187,12 @@ export default defineBackground(() => {
         return { success: false, error: 'Record not found' };
       }
 
-      const thread = record.result.results as RedditThread;
-      if (!thread?.post) {
-        return { success: false, error: 'AI analysis is only available for Reddit thread collections right now' };
-      }
-
       const aiConfig = await getAIConfig();
       if (!aiConfig.apiKey || !aiConfig.apiUrl || !aiConfig.model) {
         return { success: false, error: 'AI settings are incomplete. Please check API URL, key, and model in Settings.' };
       }
 
-      const summary = (await summarizeThread(thread, aiConfig)).trim();
+      const summary = (await summarizeRecord(record, aiConfig)).trim();
       if (!summary) {
         return { success: false, error: 'The AI API returned an empty summary' };
       }
