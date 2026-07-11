@@ -1,28 +1,28 @@
 <script lang="ts" setup>
-import { ref } from 'vue';
-import { sendMessage } from '@/messaging';
-import type { ExportFormat } from '@/types/collection';
+import { ref } from "vue";
+import { sendMessage } from "@/messaging";
+import type { ExportFormat } from "@/types/collection";
 
 defineProps<{
   disabled: boolean;
 }>();
 
-const exportFormat = ref<ExportFormat>('json');
+const exportFormat = ref<ExportFormat>("json");
 const isExporting = ref(false);
-const exportError = ref('');
+const exportError = ref("");
 
 async function handleExport() {
   isExporting.value = true;
-  exportError.value = '';
+  exportError.value = "";
 
-  const result = await sendMessage('export:start', {
+  const result = await sendMessage("export:start", {
     format: exportFormat.value,
   });
 
   isExporting.value = false;
 
   if (!result.success) {
-    exportError.value = result.error ?? 'Export failed';
+    exportError.value = result.error ?? "Export failed";
   }
 }
 </script>
@@ -40,7 +40,7 @@ async function handleExport() {
         :disabled="disabled || isExporting"
         @click="handleExport"
       >
-        {{ isExporting ? 'Exporting...' : 'Export' }}
+        {{ isExporting ? "Exporting..." : "Export" }}
       </button>
     </div>
     <p v-if="exportError" class="export-error">{{ exportError }}</p>

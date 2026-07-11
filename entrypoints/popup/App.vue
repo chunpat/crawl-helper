@@ -1,60 +1,58 @@
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue';
-import CollectionControls from '@/components/CollectionControls.vue';
-import StatusBadge from '@/components/StatusBadge.vue';
-import ExportPanel from '@/components/ExportPanel.vue';
-import DataPreview from '@/components/DataPreview.vue';
-import { sendMessage } from '@/messaging';
-import type { CollectionRecord } from '@/types/collection';
+import { ref, onMounted } from "vue";
+import CollectionControls from "@/components/CollectionControls.vue";
+import StatusBadge from "@/components/StatusBadge.vue";
+import ExportPanel from "@/components/ExportPanel.vue";
+import DataPreview from "@/components/DataPreview.vue";
+import { sendMessage } from "@/messaging";
+import type { GlobalConfig } from "@/types/config";
+import type { CollectionRecord } from "@/types/collection";
 
 const recordCount = ref(0);
 const storageBytes = ref(0);
 const isLoading = ref(false);
-const lastError = ref('');
+const lastError = ref("");
 const recentRecords = ref<CollectionRecord[]>([]);
 const autoCollect = ref(false);
+const globalConfig = ref<GlobalConfig | null>(null);
 
 async function refreshStatus() {
-  const status = await sendMessage('status:get');
+  const status = await sendMessage("status:get");
   recordCount.value = status.storedRecords;
   storageBytes.value = status.storageBytes;
 
   if (status.storedRecords > 0) {
-    const { records } = await sendMessage('data:query', { limit: 5 });
+    const { records } = await sendMessage("data:query", { limit: 5 });
     recentRecords.value = records;
+  } else {
+    recentRecords.value = [];
   }
 }
 
 async function handleToggleAuto(value: boolean) {
+  if (!globalConfig.value) return;
+  globalConfig.value = { ...globalConfig.value, autoCollect: value };
   autoCollect.value = value;
-  await browser.storage.local.set({ autoCollect: value });
+  await sendMessage("options:saveConfig", { global: globalConfig.value });
 }
 
 async function handleCollect() {
   isLoading.value = true;
-  lastError.value = '';
+  lastError.value = "";
 
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  const url = tab?.url ?? '';
-  const isReddit = /reddit\.com\/r\/.+\/comments\//.test(url);
-
-  const mode = isReddit ? 'reddit' : 'fullPage';
-
-  const result = await sendMessage('collect:start', {
-    config: {
-      mode,
-      includeMetadata: true,
-      excludeSelectors: ['script', 'style', 'noscript', 'iframe', 'svg', 'link', 'meta'],
-    },
-    requestId: `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
-  });
-
-  isLoading.value = false;
-
-  if (!result.success) {
-    lastError.value = result.error ?? 'Unknown error';
-  } else {
-    await refreshStatus();
+  try {
+    const result = await sendMessage("collect:current", {
+      requestId: `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+    });
+    if (!result.success) {
+      lastError.value = result.error ?? "Unknown error";
+    } else {
+      await refreshStatus();
+    }
+  } catch (error) {
+    lastError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    isLoading.value = false;
   }
 }
 
@@ -65,13 +63,14 @@ function formatBytes(bytes: number): string {
 }
 
 function openSettings() {
-  window.open(browser.runtime.getURL('/options.html'), '_blank');
+  window.open(browser.runtime.getURL("/options.html"), "_blank");
 }
 
 onMounted(async () => {
   await refreshStatus();
-  const result = await browser.storage.local.get('autoCollect');
-  autoCollect.value = !!result.autoCollect;
+  const { global } = await sendMessage("options:getConfig");
+  globalConfig.value = global;
+  autoCollect.value = global.autoCollect;
 });
 </script>
 
@@ -84,23 +83,21 @@ onMounted(async () => {
 
     <main class="main">
       <CollectionControls
-          :is-loading="isLoading"
-          :auto-collect="autoCollect"
-          @collect="handleCollect"
-          @toggle-auto="handleToggleAuto"
-        />
+        :is-loading="isLoading"
+        :auto-collect="autoCollect"
+        @collect="handleCollect"
+        @toggle-auto="handleToggleAuto"
+      />
 
       <p v-if="lastError" class="error">{{ lastError }}</p>
 
-      <DataPreview :records="recentRecords" />
+      <DataPreview :records="recentRecords" @cleared="refreshStatus" />
 
       <ExportPanel :disabled="recordCount === 0" />
     </main>
 
     <footer class="footer">
-      <button class="options-link" @click="openSettings">
-        Settings
-      </button>
+      <button class="options-link" @click="openSettings">Settings</button>
     </footer>
   </div>
 </template>
@@ -109,7 +106,10 @@ onMounted(async () => {
 .popup {
   width: 360px;
   min-height: 400px;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
   color: #1a1a1a;
   background: #fafafa;
 }

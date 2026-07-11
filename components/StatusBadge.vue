@@ -7,7 +7,7 @@ defineProps<{
 
 <template>
   <div class="badge">
-    <span class="count">{{ count }} record{{ count !== 1 ? 's' : '' }}</span>
+    <span class="count">{{ count }} record{{ count !== 1 ? "s" : "" }}</span>
     <span class="bytes">{{ bytes }}</span>
   </div>
 </template>

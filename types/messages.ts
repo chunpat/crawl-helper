@@ -1,5 +1,5 @@
-import type { ExtractionConfig, SiteRule } from './config';
-import type { CollectionRecord, DataFilter, ExportFormat, ExtractionResult } from './collection';
+import type { ExtractionConfig, SiteRule } from "./config";
+import type { CollectionRecord, DataFilter, ExportFormat } from "./collection";
 
 export interface CollectionStatus {
   tabId: number;
@@ -11,7 +11,7 @@ export interface CollectionStatus {
   storedRecords: number;
 }
 
-export type CollectionCommand = 'collect:start' | 'collect:stop';
+export type CollectionCommand = "collect:start" | "collect:stop";
 
 export interface CollectStartPayload {
   tabId: number;

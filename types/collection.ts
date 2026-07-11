@@ -1,4 +1,4 @@
-import type { ExtractionConfig, ExtractionMode } from './config';
+import type { ExtractionConfig, ExtractionMode } from "./config";
 
 export interface SelectorResultItem {
   label?: string;
@@ -63,7 +63,8 @@ export interface RedditThread {
   comments: RedditComment[];
 }
 
-export type ExtractionResults = SelectorResultItem[] | FullPageResult | StructuredResult | RedditThread;
+export type ExtractionResults =
+  SelectorResultItem[] | FullPageResult | StructuredResult | RedditThread;
 
 export interface AIContext {
   text: string;
@@ -77,7 +78,7 @@ export interface ExtractionResult {
   url: string;
   timestamp: number;
   config: ExtractionConfig;
-  mode: ExtractionConfig['mode'];
+  mode: ExtractionConfig["mode"];
   results: ExtractionResults;
   metadata: ExtractionMetadata;
   aiContext?: AIContext;
@@ -108,4 +109,4 @@ export interface DataFilter {
   to?: number;
 }
 
-export type ExportFormat = 'json' | 'html' | 'csv';
+export type ExportFormat = "json" | "html" | "csv";

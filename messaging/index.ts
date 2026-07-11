@@ -1,74 +1,90 @@
-import { defineExtensionMessaging } from '@webext-core/messaging';
-import type {
-  ExtractionConfig,
-  SiteRule,
-} from '@/types/config';
+import { defineExtensionMessaging } from "@webext-core/messaging";
+import type { ExtractionConfig, SiteRule } from "@/types/config";
 import type {
   CollectionRecord,
   DataFilter,
   ExportFormat,
   ExtractionResult,
-} from '@/types/collection';
-import type { GlobalConfig, AIConfig } from '@/types/config';
+} from "@/types/collection";
+import type { GlobalConfig, AIConfig } from "@/types/config";
 
 export interface ProtocolMap {
-  'collect:start': (
-    payload: { config: ExtractionConfig; requestId: string },
-  ) => Promise<{ success: boolean; error?: string }>;
+  "collect:start": (payload: {
+    config: ExtractionConfig;
+    requestId: string;
+  }) => Promise<{ success: boolean; error?: string }>;
 
-  'collect:stop': () => void;
+  "collect:current": (payload: {
+    requestId: string;
+  }) => Promise<{ success: boolean; error?: string }>;
 
-  'extract:run': (
-    payload: { config: ExtractionConfig; requestId: string },
-  ) => Promise<ExtractionResult>;
+  "collect:stop": () => void;
 
-  'extract:element': (
-    payload: { selector: string; requestId: string },
-  ) => Promise<ExtractionResult>;
+  "extract:run": (payload: {
+    config: ExtractionConfig;
+    requestId: string;
+  }) => Promise<ExtractionResult>;
 
-  'data:query': (
-    payload: { filter?: DataFilter; limit?: number; offset?: number },
-  ) => Promise<{ records: CollectionRecord[]; total: number }>;
+  "extract:element": (payload: {
+    selector: string;
+    requestId: string;
+  }) => Promise<ExtractionResult>;
 
-  'data:clear': (
-    payload: { filter?: DataFilter },
-  ) => Promise<{ deleted: number }>;
+  "element:getLastSelector": () => Promise<string | null>;
 
-  'export:start': (
-    payload: { format: ExportFormat; filter?: DataFilter; filenameTemplate?: string },
-  ) => Promise<{ success: boolean; fileSize?: number; recordCount?: number; error?: string }>;
+  "data:query": (payload: {
+    filter?: DataFilter;
+    limit?: number;
+    offset?: number;
+  }) => Promise<{ records: CollectionRecord[]; total: number }>;
 
-  'status:get': () => Promise<{
+  "data:clear": (payload: {
+    filter?: DataFilter;
+  }) => Promise<{ deleted: number }>;
+
+  "export:start": (payload: {
+    format: ExportFormat;
+    filter?: DataFilter;
+    filenameTemplate?: string;
+  }) => Promise<{
+    success: boolean;
+    fileSize?: number;
+    recordCount?: number;
+    error?: string;
+  }>;
+
+  "status:get": () => Promise<{
     storedRecords: number;
     storageBytes: number;
   }>;
 
-  'options:getConfig': () => Promise<{
+  "options:getConfig": () => Promise<{
     global: GlobalConfig;
     siteRules: SiteRule[];
   }>;
 
-  'options:saveConfig': (
-    payload: { global?: GlobalConfig; siteRules?: SiteRule[] },
-  ) => Promise<void>;
+  "options:saveConfig": (payload: {
+    global?: GlobalConfig;
+    siteRules?: SiteRule[];
+  }) => Promise<void>;
 
-  'options:getAIConfig': () => Promise<AIConfig>;
+  "options:getAIConfig": () => Promise<AIConfig>;
 
-  'options:saveAIConfig': (
-    payload: AIConfig,
-  ) => Promise<void>;
+  "options:saveAIConfig": (payload: AIConfig) => Promise<void>;
 
-  'summarize:run': (
-    payload: { recordId: string },
-  ) => Promise<{ success: boolean; summary?: string; error?: string }>;
+  "summarize:run": (payload: {
+    recordId: string;
+  }) => Promise<{ success: boolean; summary?: string; error?: string }>;
 
-  'data:add': (
-    payload: { record: ExtractionResult; requestId: string },
-  ) => Promise<{ success: boolean }>;
+  "data:add": (payload: {
+    record: ExtractionResult;
+    requestId: string;
+  }) => Promise<{ success: boolean }>;
 
-  'ai:test': (
+  "ai:test": (
     payload: AIConfig,
   ) => Promise<{ success: boolean; error?: string }>;
 }
 
-export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>();
+export const { sendMessage, onMessage } =
+  defineExtensionMessaging<ProtocolMap>();

@@ -1,21 +1,26 @@
-import { openDB, type IDBPDatabase } from 'idb';
-import type { CollectionRecord } from '@/types/collection';
+import { openDB, type IDBPDatabase } from "idb";
+import type { CollectionRecord } from "@/types/collection";
 
-const DB_NAME = 'crawlhelper-db';
-const DB_VERSION = 1;
-const STORE_NAME = 'collections';
+const DB_NAME = "crawlhelper-db";
+const DB_VERSION = 2;
+const STORE_NAME = "collections";
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
 
 function getDB(): Promise<IDBPDatabase> {
   if (!dbPromise) {
     dbPromise = openDB(DB_NAME, DB_VERSION, {
-      upgrade(db) {
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
-          store.createIndex('by-url', 'url');
-          store.createIndex('by-timestamp', 'timestamp');
-          store.createIndex('by-tag', 'tags', { multiEntry: true });
+      upgrade(db, oldVersion, _newVersion, transaction) {
+        const store = db.objectStoreNames.contains(STORE_NAME)
+          ? transaction.objectStore(STORE_NAME)
+          : db.createObjectStore(STORE_NAME, { keyPath: "id" });
+        if (oldVersion < 1) {
+          store.createIndex("by-url", "url");
+          store.createIndex("by-timestamp", "timestamp");
+          store.createIndex("by-tag", "tags", { multiEntry: true });
+        }
+        if (oldVersion < 2 && !store.indexNames.contains("by-page-title")) {
+          store.createIndex("by-page-title", "pageTitle");
         }
       },
     });
@@ -33,7 +38,9 @@ export async function updateRecord(record: CollectionRecord): Promise<void> {
   await db.put(STORE_NAME, record);
 }
 
-export async function getRecord(id: string): Promise<CollectionRecord | undefined> {
+export async function getRecord(
+  id: string,
+): Promise<CollectionRecord | undefined> {
   const db = await getDB();
   return db.get(STORE_NAME, id);
 }
@@ -44,6 +51,36 @@ export async function queryRecords(
   offset?: number,
 ): Promise<{ records: CollectionRecord[]; total: number }> {
   const db = await getDB();
+
+  // The popup's common "recent records" query should not deserialize the full
+  // collection just to display five rows.
+  if (!filter && limit != null) {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const index = tx.store.index("by-timestamp");
+    const records: CollectionRecord[] = [];
+    let skipped = 0;
+    let cursor = await index.openCursor(null, "prev");
+    while (cursor && records.length < limit) {
+      if (skipped >= (offset ?? 0)) records.push(cursor.value);
+      else skipped += 1;
+      cursor = await cursor.continue();
+    }
+    const total = await db.count(STORE_NAME);
+    await tx.done;
+    return { records, total };
+  }
+
+  if (filter?.tag && !filter.url && filter.from == null && filter.to == null) {
+    const tagged = await db.getAllFromIndex(STORE_NAME, "by-tag", filter.tag);
+    tagged.sort((a, b) => b.timestamp - a.timestamp);
+    const total = tagged.length;
+    const start = offset ?? 0;
+    return {
+      records: tagged.slice(start, limit == null ? undefined : start + limit),
+      total,
+    };
+  }
+
   const all: CollectionRecord[] = await db.getAll(STORE_NAME);
 
   let filtered = all;
@@ -71,8 +108,16 @@ export async function queryRecords(
   return { records, total };
 }
 
-export async function deleteRecords(filter?: { url?: string; tag?: string }): Promise<number> {
+export async function deleteRecords(filter?: {
+  url?: string;
+  tag?: string;
+}): Promise<number> {
   const db = await getDB();
+  if (!filter?.url && !filter?.tag) {
+    const count = await db.count(STORE_NAME);
+    await db.clear(STORE_NAME);
+    return count;
+  }
   const all: CollectionRecord[] = await db.getAll(STORE_NAME);
 
   let toDelete = all;
@@ -83,7 +128,7 @@ export async function deleteRecords(filter?: { url?: string; tag?: string }): Pr
     toDelete = toDelete.filter((r) => r.tags?.includes(filter.tag!));
   }
 
-  const tx = db.transaction(STORE_NAME, 'readwrite');
+  const tx = db.transaction(STORE_NAME, "readwrite");
   for (const record of toDelete) {
     await tx.store.delete(record.id);
   }

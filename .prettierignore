@@ -1,0 +1,6 @@
+.output/
+.wxt/
+chrome-mv3/
+wxt-*-chrome/
+node_modules/
+pnpm-lock.yaml

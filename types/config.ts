@@ -1,4 +1,4 @@
-export type ExtractionMode = 'fullPage' | 'selectors' | 'structured' | 'reddit';
+export type ExtractionMode = "fullPage" | "selectors" | "structured" | "reddit";
 
 export interface GlobalConfig {
   defaultMode: ExtractionMode;
@@ -10,8 +10,8 @@ export interface GlobalConfig {
 
 export interface SelectorRule {
   selector: string;
-  type: 'css' | 'xpath';
-  extract: ('innerHTML' | 'outerHTML' | 'textContent')[];
+  type: "css" | "xpath";
+  extract: ("innerHTML" | "outerHTML" | "textContent")[];
   attributes?: string[];
   label?: string;
 }
@@ -33,15 +33,29 @@ export interface ExtractionConfig {
   excludeSelectors?: string[];
 }
 
+export type AIAnalysisFocus =
+  | "general"
+  | "productRequirements"
+  | "userInsights"
+  | "marketCompetitive"
+  | "technicalFeasibility"
+  | "risksActions"
+  | "custom";
+
+export type AIOutputLanguage = "zh-CN" | "en";
+
 export interface AIConfig {
   apiKey: string;
   apiUrl: string;
   model: string;
   autoSummarize: boolean;
+  analysisFocus: AIAnalysisFocus;
+  customAnalysisFocus: string;
+  outputLanguage: AIOutputLanguage;
 }
 
 export interface ExportDefaults {
-  format: 'json' | 'html' | 'csv';
+  format: "json" | "html" | "csv";
   prettyPrint: boolean;
   filenameTemplate: string;
 }

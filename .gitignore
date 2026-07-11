@@ -14,6 +14,8 @@ stats-*.json
 .wxt
 web-ext.config.ts
 chrome-mv3/
+wxt-*-chrome/
+wxt-*-chrome.zip
 firefox-mv2/
 firefox-mv3/
 dist/

@@ -6,20 +6,16 @@ defineProps<{
 
 const emit = defineEmits<{
   collect: [];
-  'toggle-auto': [value: boolean];
+  "toggle-auto": [value: boolean];
 }>();
 </script>
 
 <template>
   <div class="controls">
-    <button
-      class="collect-btn"
-      :disabled="isLoading"
-      @click="emit('collect')"
-    >
+    <button class="collect-btn" :disabled="isLoading" @click="emit('collect')">
       <span v-if="isLoading" class="spinner" />
       <span v-else>+</span>
-      {{ isLoading ? 'Collecting...' : 'Collect Current Page' }}
+      {{ isLoading ? "Collecting..." : "Collect Current Page" }}
     </button>
     <button
       class="auto-btn"
@@ -100,6 +96,8 @@ const emit = defineEmits<{
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>
