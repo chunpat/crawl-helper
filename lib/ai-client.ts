@@ -1,3 +1,33 @@
+export type AIEndpointPresetId = 'anthropic' | 'minimax' | 'openai' | 'custom';
+
+export interface AIEndpointPreset {
+  id: Exclude<AIEndpointPresetId, 'custom'>;
+  label: string;
+  url: string;
+  modelPlaceholder: string;
+}
+
+export const AI_ENDPOINT_PRESETS: AIEndpointPreset[] = [
+  {
+    id: 'anthropic',
+    label: 'Anthropic',
+    url: 'https://api.anthropic.com/v1/messages',
+    modelPlaceholder: 'claude-sonnet-4-6',
+  },
+  {
+    id: 'minimax',
+    label: 'MiniMax (Anthropic Compatible)',
+    url: 'https://api.minimaxi.com/anthropic/v1/messages',
+    modelPlaceholder: 'MiniMax-M2.7',
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI Compatible',
+    url: 'https://api.openai.com/v1/chat/completions',
+    modelPlaceholder: 'gpt-4.1-mini',
+  },
+];
+
 export function isAnthropicEndpoint(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -29,6 +59,16 @@ export function normalizeAIEndpoint(url: string): string {
   } catch {
     return trimmed;
   }
+}
+
+export function detectAIEndpointPreset(url: string): AIEndpointPresetId {
+  const trimmed = url.trim();
+  const normalized = normalizeAIEndpoint(trimmed);
+  const matchedPreset = AI_ENDPOINT_PRESETS.find(
+    (preset) => preset.url === normalized || preset.url === trimmed,
+  );
+
+  return matchedPreset?.id ?? 'custom';
 }
 
 export function buildAIHeaders(apiUrl: string, apiKey: string): Record<string, string> {
